@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>グダベル — みんなで一音ずつ</title>
+<meta name="description" content="一人一音を担当して、みんなで曲を鳴らすハンドベル方式の音ゲー。">
+<meta name="theme-color" content="#7a2e6d">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>🔔 グダベル</h1>
+  <p class="tagline">一人一音。みんなの音が合わさって、はじめて曲になります。</p>
+</header>
+
+<main>
+  <!-- 設定 -->
+  <section id="screen-setup" class="screen">
+    <div class="card">
+      <label for="player-count">人数</label>
+      <div class="count-row">
+        <button id="count-minus" class="stepper" aria-label="人数を減らす">−</button>
+        <output id="player-count" aria-live="polite">4</output>
+        <button id="count-plus" class="stepper" aria-label="人数を増やす">＋</button>
+        <span class="unit">人</span>
+      </div>
+      <label for="song-select">曲</label>
+      <select id="song-select"></select>
+      <p id="song-note" class="note"></p>
+      <button id="start-button" class="primary">はじめる</button>
+      <details class="howto">
+        <summary>遊び方</summary>
+        <ol>
+          <li>人数と曲を選んで「はじめる」を押します。</li>
+          <li>一人ずつ、自分の音を3回聞きます。ボタンには番号だけが出ます。音は耳で覚えてください。</li>
+          <li>練習では曲が流れ、あなたの出番で番号が呼ばれます。自分のボタンを押すと曲が続きます。</li>
+          <li>本番では曲は止まりません。タイミングよく押せば曲になります。遅れても音は鳴ります。</li>
+        </ol>
+      </details>
+    </div>
+  </section>
+
+  <!-- ゲーム -->
+  <section id="screen-game" class="screen hidden">
+    <div class="status card">
+      <div id="phase-label" class="phase">準備</div>
+      <div id="message" class="message" aria-live="polite"></div>
+      <div class="progress-wrap"><div id="progress" class="progress"></div></div>
+      <div class="controls">
+        <button id="next-button" class="primary hidden">つぎへ</button>
+        <button id="quit-button" class="ghost">やめる</button>
+      </div>
+    </div>
+    <div id="buttons" class="buttons"></div>
+  </section>
+
+  <!-- 結果 -->
+  <section id="screen-result" class="screen hidden">
+    <div class="card">
+      <h2>おつかれさまでした</h2>
+      <p id="result-text" class="result"></p>
+      <div class="controls">
+        <button id="again-button" class="primary">もう一度</button>
+        <button id="back-button" class="ghost">設定に戻る</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <p>音が出ないときは、画面を一度タップしてから始めてください。</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
