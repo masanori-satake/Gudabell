@@ -494,7 +494,7 @@ function initSetup() {
 
   const out = $("player-count");
   $("count-minus").addEventListener("click", () => {
-    state.playerCount = Math.max(2, state.playerCount - 1);
+    state.playerCount = Math.max(1, state.playerCount - 1);
     out.textContent = state.playerCount;
   });
   $("count-plus").addEventListener("click", () => {

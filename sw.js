@@ -1,4 +1,4 @@
-const CACHE = "handbell-party-v2";
+const CACHE = "handbell-party-v3";
 const ASSETS = [
   ".",
   "index.html",
