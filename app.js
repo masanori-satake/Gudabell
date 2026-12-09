@@ -148,22 +148,22 @@ function shuffle(arr) {
   return a;
 }
 function assignPitches() {
-  const pitchSet = new Set();
+  // 一人一音に固定します。人数が音程数より少ないときは、出現回数の多い音から
+  // 優先して配り、配り切れない音は自動で鳴ります。人数が多いときは、
+  // 同じ音を複数人で担当します（出現回数の多い音から重ねます）。
+  const counts = new Map();
   for (const [pitch] of state.song.notes) {
-    if (Array.isArray(pitch)) pitch.forEach((p) => pitchSet.add(p));
-    else if (pitch > 0) pitchSet.add(pitch);
+    const degrees = Array.isArray(pitch) ? pitch : pitch > 0 ? [pitch] : [];
+    degrees.forEach((p) => counts.set(p, (counts.get(p) || 0) + 1));
   }
-  const pitches = shuffle([...pitchSet]);
-  state.players = Array.from({ length: state.playerCount }, () => ({ pitches: [] }));
-  // 一人最大二音まで配ります。配り切れない音は自動で鳴ります。
-  pitches.forEach((pitch, i) => {
-    const player = state.players[i % state.playerCount];
-    if (player.pitches.length < 2) player.pitches.push(pitch);
-  });
-  // 人数が音より多いときは、余った人にも音を配ります（同じ音を複数人で担当）。
-  state.players.forEach((player, i) => {
-    if (player.pitches.length === 0) player.pitches.push(pitches[i % pitches.length]);
-  });
+  // 同じ出現回数の音は、毎回違う配り方になるよう先に混ぜておきます。
+  const byFrequency = shuffle([...counts.keys()])
+    .sort((a, b) => counts.get(b) - counts.get(a));
+  const assignment = Array.from(
+    { length: state.playerCount },
+    (_, i) => byFrequency[i % byFrequency.length]
+  );
+  state.players = shuffle(assignment).map((pitch) => ({ pitches: [pitch] }));
 }
 function buildEvents() {
   state.events = [];
@@ -223,11 +223,77 @@ function flashButton(i) {
   setTimeout(() => el.classList.remove("pressed"), 160);
 }
 
+/* ---------- 楽譜 ----------
+   曲の音の並びをセル列で表示します。担当者ごとに色分けし、休符は灰色、
+   和音は縦に積みます。担当がいない音（自動演奏）は薄い灰色です。      */
+let scoreCells = [];   // { beat, el }
+let scoreCurrent = -1;
+function renderScore() {
+  const wrap = $("score");
+  wrap.innerHTML = "";
+  wrap.classList.remove("hidden");
+  scoreCells = [];
+  scoreCurrent = -1;
+  let beat = 0;
+  for (const [pitch, len] of state.song.notes) {
+    const cell = document.createElement("div");
+    cell.className = "score-cell";
+    cell.style.width = `${Math.max(34, len * 40)}px`;
+    const degrees = Array.isArray(pitch) ? pitch : pitch > 0 ? [pitch] : [];
+    if (degrees.length === 0) {
+      const rest = document.createElement("div");
+      rest.className = "score-note rest";
+      rest.textContent = "休";
+      cell.appendChild(rest);
+    }
+    for (const degree of degrees) {
+      const owners = state.players
+        .map((p, i) => (p.pitches.includes(degree) ? i : -1))
+        .filter((i) => i >= 0);
+      const note = document.createElement("div");
+      note.className = "score-note" + (owners.length === 0 ? " auto" : "");
+      if (owners.length > 0) {
+        note.style.background = PLAYER_COLORS[owners[0] % PLAYER_COLORS.length];
+        note.textContent = owners.map((i) => i + 1).join("・");
+      } else {
+        note.textContent = "♪";
+      }
+      cell.appendChild(note);
+    }
+    wrap.appendChild(cell);
+    scoreCells.push({ beat, el: cell });
+    beat += len;
+  }
+  wrap.scrollLeft = 0;
+}
+function hideScore() {
+  $("score").classList.add("hidden");
+  scoreCells = [];
+  scoreCurrent = -1;
+}
+/* 指定した拍を含むセルを現在位置として強調し、見える位置までスクロールします。 */
+function highlightScore(beat) {
+  let index = -1;
+  scoreCells.forEach((cell, i) => { if (cell.beat <= beat) index = i; });
+  if (index === scoreCurrent) return;
+  scoreCurrent = index;
+  scoreCells.forEach((cell, i) => {
+    cell.el.classList.toggle("current", i === index);
+    cell.el.classList.toggle("past", i < index);
+  });
+  if (index < 0) return;
+  const wrap = $("score");
+  const cell = scoreCells[index].el;
+  const target = cell.offsetLeft - wrap.clientWidth / 2 + cell.clientWidth / 2;
+  wrap.scrollTo({ left: Math.max(0, target), behavior: "smooth" });
+}
+
 /* ---------- フェーズ: 自分の音を聞く ---------- */
 async function runListen() {
   state.phase = "listen";
   showScreen("game");
   renderButtons();
+  hideScore();
   $("next-button").classList.add("hidden");
   setPhase("自分の音を聞く", "一人ずつ、自分の音を3回聞きます");
   await sleep(900);
@@ -269,6 +335,7 @@ let groups = [];
 async function runPractice() {
   state.phase = "practice";
   buildEvents();
+  renderScore();
   groups = practiceGroups();
   state.practiceGroup = 0;
   setPhase("練習", "番号が呼ばれたら、自分のボタンを押してください");
@@ -291,6 +358,7 @@ async function advancePractice() {
   }
   const group = groups[state.practiceGroup];
   setProgress(group.beat / state.totalBeats);
+  highlightScore(group.beat);
   // 担当がいない音は自動で鳴らします。
   const auto = group.events.filter((ev) => ev.owners.length === 0);
   const mine = group.events.filter((ev) => ev.owners.length > 0);
@@ -325,6 +393,7 @@ function practicePress(playerIndex) {
 function runPerformance() {
   state.phase = "performance";
   buildEvents();
+  renderScore();
   state.stats = { onTime: 0, late: 0, early: 0, missed: 0 };
   setPhase("本番", "曲は止まりません。自分の出番で押してください");
   speak("本番です");
@@ -343,6 +412,7 @@ function runPerformance() {
     }
     setPhase("本番", "♪");
     setProgress(beatNow / state.totalBeats);
+    highlightScore(beatNow);
     // 担当がいない音は自動で鳴らします。
     for (const ev of state.events) {
       if (!ev.done && ev.owners.length === 0 && beatNow >= ev.beat) {
